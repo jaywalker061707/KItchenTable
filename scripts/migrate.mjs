@@ -37,6 +37,8 @@ const statements = [
   )`,
   `alter table households add column if not exists failed_pin_attempts integer not null default 0`,
   `alter table households add column if not exists locked_until timestamptz`,
+  // bcrypt hash of the household's forgot-PIN recovery code (null = none yet).
+  `alter table households add column if not exists recovery_code_hash text`,
   `create unique index if not exists households_name_unique_idx on households (lower(name))`,
 
   `create table if not exists household_members (

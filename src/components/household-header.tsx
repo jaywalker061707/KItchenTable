@@ -33,7 +33,7 @@ export function HouseholdHeader({
           href="/household/members"
           className="hover:text-ink dark:hover:text-ghost"
         >
-          Members
+          Household
         </Link>
         <form action={signOutAction}>
           <button
