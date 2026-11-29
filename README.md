@@ -39,7 +39,7 @@ Every package is pinned to an exact version (`.npmrc` has
 - **Recipes**: shared across every household. Add, favorite, tag, search,
   filter. Only the household that added a recipe can delete it.
 
-Not built yet: editing a saved recipe, changing a household PIN, nested
+Not built yet: editing a saved recipe, nested
 "family versions" of a recipe, out-of-stock notifications, a measurement
 converter.
 
@@ -50,11 +50,12 @@ is fine, or a 503 with a hint when the database can't be reached.
 
 ## How auth works
 
-A household signs in with its name + PIN (`src/app/login`). The PIN is
+A household signs in by picking its name from a dropdown and entering its PIN (`src/app/login`). The PIN is
 checked server-side against a bcrypt hash. After 5 wrong PINs in a row the
 household is locked for 15 minutes. On success, a signed session cookie is
 set (`src/lib/auth/session.ts`), then the picker at `/select-member`
-records which person in the household this device is. Every page calls
+records which person in the household this device is. The PIN can be changed under
+Household (needs the current PIN). Every page calls
 `requireMember()` and redirects to `/login` or `/select-member` as needed.
 
 The database is only reachable from the Next.js server

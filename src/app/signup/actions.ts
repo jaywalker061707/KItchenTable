@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { setSessionCookie } from "@/lib/auth/session";
+import { MIN_PIN_LENGTH } from "@/lib/auth/pin";
 
 export type SignupState = { error?: string };
 
@@ -39,8 +40,8 @@ export async function signupAction(
   if (!householdName || !memberName || !pin) {
     return { error: "Enter your name, a household name, and a PIN." };
   }
-  if (pin.length < 4) {
-    return { error: "PIN must be at least 4 characters." };
+  if (pin.length < MIN_PIN_LENGTH) {
+    return { error: `PIN must be at least ${MIN_PIN_LENGTH} characters.` };
   }
   if (pin !== confirmPin) {
     return { error: "PINs don't match." };

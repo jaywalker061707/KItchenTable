@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { HouseholdHeader } from "@/components/household-header";
 import { removeMemberAction } from "./actions";
 import { AddMemberForm } from "./add-member-form";
+import { ChangePinForm } from "../pin/pin-forms";
 
 export default async function MembersPage() {
   const session = await requireSession();
@@ -63,6 +64,14 @@ export default async function MembersPage() {
         </div>
 
         <AddMemberForm />
+
+        <h2
+          id="pin"
+          className="pt-4 text-xl font-display text-ink dark:text-ghost"
+        >
+          PIN
+        </h2>
+        <ChangePinForm />
       </main>
     </div>
   );
