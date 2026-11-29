@@ -58,8 +58,9 @@ records which person in the household this device is. The PIN can be changed und
 Household (needs the current PIN). For a forgotten PIN, "Forgot PIN?" emails
 a single-use reset link (valid 30 minutes, at most 3 emails per household
 per hour) to the household's email, set on the Household page. Email goes
-through [Resend](https://resend.com) and needs `RESEND_API_KEY` in Vercel
-(optionally `EMAIL_FROM` once a domain is verified there). Every page calls
+through [Resend](https://resend.com) and needs `RESEND_API_KEY` in Vercel and
+the `familykitchentable.com` domain verified in Resend. Mail comes from
+`reset@familykitchentable.com` (override with `EMAIL_FROM`). Every page calls
 `requireMember()` and redirects to `/login` or `/select-member` as needed.
 
 The database is only reachable from the Next.js server

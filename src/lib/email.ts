@@ -1,9 +1,10 @@
 /**
  * Sends email through Resend's HTTP API (https://resend.com). Needs
- * RESEND_API_KEY in Vercel. EMAIL_FROM is optional: without it, mail comes
- * from Resend's shared test address, which can only deliver to the email
- * the Resend account was created with.
+ * RESEND_API_KEY in Vercel, and familykitchentable.com verified in Resend
+ * (Domains). EMAIL_FROM overrides the sender if it ever needs to change.
  */
+const DEFAULT_FROM = "Kitchen Table <reset@familykitchentable.com>";
+
 export function emailIsConfigured() {
   return !!process.env.RESEND_API_KEY;
 }
@@ -25,7 +26,7 @@ export async function sendEmail(message: {
       "content-type": "application/json",
     },
     body: JSON.stringify({
-      from: process.env.EMAIL_FROM || "Kitchen Table <onboarding@resend.dev>",
+      from: process.env.EMAIL_FROM || DEFAULT_FROM,
       ...message,
     }),
     signal: AbortSignal.timeout(15_000),
