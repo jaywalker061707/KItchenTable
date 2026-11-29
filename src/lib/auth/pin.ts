@@ -1,28 +1,9 @@
-import { randomInt } from "node:crypto";
 import { db } from "@/lib/db";
 
-/** After this many wrong PINs (or recovery codes) in a row, lock briefly. */
+/** After this many wrong PINs in a row, lock briefly. */
 export const MAX_FAILED_ATTEMPTS = 5;
 export const LOCK_MINUTES = 15;
 export const MIN_PIN_LENGTH = 4;
-
-// No 0/O, 1/I/L, so a code copied by hand reads back unambiguously.
-const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-
-/** A new recovery code like "K7QM-3XWT-P9RD-HN4F" (about 79 bits). */
-export function generateRecoveryCode(): string {
-  const chars = Array.from(
-    { length: 16 },
-    () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)],
-  );
-  return [0, 4, 8, 12].map((i) => chars.slice(i, i + 4).join("")).join("-");
-}
-
-/** Accept a code typed in any case, with or without dashes or spaces. */
-export function normalizeRecoveryCode(input: string): string {
-  const compact = input.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  return compact.match(/.{1,4}/g)?.join("-") ?? "";
-}
 
 /** The "try again in N minutes" message, or null if not locked. */
 export function lockMessage(lockedUntil: unknown): string | null {
@@ -34,7 +15,7 @@ export function lockMessage(lockedUntil: unknown): string | null {
 }
 
 /**
- * Count a wrong PIN or code; on the 5th in a row, lock for 15 minutes and
+ * Count a wrong PIN; on the 5th in a row, lock for 15 minutes and
  * start the count over. Returns the lock message if this attempt locked it.
  */
 export async function recordFailedAttempt(

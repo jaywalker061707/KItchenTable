@@ -55,10 +55,7 @@ checked server-side against a bcrypt hash. After 5 wrong PINs in a row the
 household is locked for 15 minutes. On success, a signed session cookie is
 set (`src/lib/auth/session.ts`), then the picker at `/select-member`
 records which person in the household this device is. The PIN can be changed under
-Household (needs the current PIN). For a forgotten PIN, each household can
-make a one-time recovery code (Household page); `/reset-pin` takes that code
-and a new PIN, uses the code up and shows a fresh one. Wrong recovery codes
-count toward the same 5-tries lockout. Every page calls
+Household (needs the current PIN). Every page calls
 `requireMember()` and redirects to `/login` or `/select-member` as needed.
 
 The database is only reachable from the Next.js server

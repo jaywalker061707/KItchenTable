@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { HouseholdHeader } from "@/components/household-header";
 import { removeMemberAction } from "./actions";
 import { AddMemberForm } from "./add-member-form";
-import { ChangePinForm, RecoveryCodeForm } from "../pin/pin-forms";
+import { ChangePinForm } from "../pin/pin-forms";
 
 export default async function MembersPage() {
   const session = await requireSession();
@@ -12,10 +12,6 @@ export default async function MembersPage() {
     select id, display_name from household_members
     where household_id = ${session.householdId}
     order by created_at asc
-  `;
-  const [household] = await db()`
-    select (recovery_code_hash is not null) as has_code
-    from households where id = ${session.householdId}
   `;
 
   return (
@@ -76,7 +72,6 @@ export default async function MembersPage() {
           PIN
         </h2>
         <ChangePinForm />
-        <RecoveryCodeForm hasCode={!!household?.has_code} />
       </main>
     </div>
   );

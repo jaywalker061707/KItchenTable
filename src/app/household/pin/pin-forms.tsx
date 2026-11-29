@@ -3,9 +3,7 @@
 import { useActionState } from "react";
 import {
   changePinAction,
-  createRecoveryCodeAction,
   type ChangePinState,
-  type RecoveryCodeState,
 } from "./actions";
 
 const inputClass =
@@ -58,50 +56,6 @@ export function ChangePinForm() {
         className="rounded-md bg-signal px-3 py-2 text-sm font-medium text-ghost hover:opacity-90 disabled:opacity-60"
       >
         {isPending ? "Saving..." : "Change PIN"}
-      </button>
-    </form>
-  );
-}
-
-export function RecoveryCodeForm({ hasCode }: { hasCode: boolean }) {
-  const [state, formAction, isPending] = useActionState<RecoveryCodeState>(
-    createRecoveryCodeAction,
-    {},
-  );
-
-  return (
-    <form action={formAction} className={cardClass}>
-      <h2 className="text-sm font-medium text-ink dark:text-ghost">
-        Forgot-PIN recovery code
-      </h2>
-      {state.code ? (
-        <>
-          <p className="text-sm text-ink dark:text-ghost">
-            Save this somewhere safe, like a photo, your password manager, or
-            a note on the fridge. It&apos;s shown only once. Use it on the
-            sign-in screen under &quot;Forgot PIN?&quot;.
-          </p>
-          <p className="select-all rounded-md border border-signal px-3 py-3 text-center font-mono text-lg tracking-wider text-ink dark:text-ghost">
-            {state.code}
-          </p>
-        </>
-      ) : (
-        <p className="text-sm text-muted dark:text-iris">
-          {hasCode
-            ? "Your household has a recovery code. Making a new one replaces the old one."
-            : "You don't have one yet. Without it, a forgotten PIN can only be reset from a device that's still signed in."}
-        </p>
-      )}
-      <button
-        type="submit"
-        disabled={isPending}
-        className="rounded-md border border-hairline px-3 py-2 text-sm text-ink hover:border-signal disabled:opacity-60 dark:border-hairline-dark dark:text-ghost"
-      >
-        {isPending
-          ? "Making..."
-          : state.code || hasCode
-            ? "Make a new code"
-            : "Make a recovery code"}
       </button>
     </form>
   );

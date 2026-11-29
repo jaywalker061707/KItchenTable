@@ -108,13 +108,6 @@ export function LoginForm({
         </button>
 
         <Link
-          href="/reset-pin"
-          className="text-center text-sm text-muted hover:text-ink dark:hover:text-ghost"
-        >
-          Forgot PIN?
-        </Link>
-
-        <Link
           href="/signup"
           className="text-center text-sm text-muted hover:text-ink dark:hover:text-ghost"
         >

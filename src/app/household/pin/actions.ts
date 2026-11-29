@@ -1,13 +1,11 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/auth/require-session";
 import {
   MIN_PIN_LENGTH,
   clearFailedAttempts,
-  generateRecoveryCode,
   lockMessage,
   recordFailedAttempt,
 } from "@/lib/auth/pin";
@@ -47,24 +45,4 @@ export async function changePinAction(
   await sql`update households set pin_hash = ${pinHash} where id = ${household.id}`;
   await clearFailedAttempts(household.id);
   return { done: true };
-}
-
-export type RecoveryCodeState = { code?: string };
-
-/**
- * Make a new forgot-PIN recovery code (replacing any old one) and show it
- * once. Being signed in is enough: anyone on a signed-in device already
- * has full access, and this is the way back in if the PIN is forgotten
- * while some device is still signed in.
- */
-export async function createRecoveryCodeAction(): Promise<RecoveryCodeState> {
-  const session = await requireSession();
-  const code = generateRecoveryCode();
-  const codeHash = await bcrypt.hash(code, 10);
-  await db()`
-    update households set recovery_code_hash = ${codeHash}
-    where id = ${session.householdId}
-  `;
-  revalidatePath("/");
-  return { code };
 }
