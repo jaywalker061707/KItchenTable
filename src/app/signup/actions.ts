@@ -90,5 +90,5 @@ export async function signupAction(
     memberId: creatorId,
     memberName,
   });
-  redirect("/");
+  redirect("/add-email");
 }
