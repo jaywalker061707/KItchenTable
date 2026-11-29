@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { db } from "@/lib/db";
+import { isUuid } from "@/lib/ids";
 import { requireSession } from "@/lib/auth/require-session";
 
 export type AddMemberState = { error?: string };
@@ -12,17 +13,17 @@ export async function addMemberAction(
 ): Promise<AddMemberState> {
   const session = await requireSession();
   const name = String(formData.get("displayName") ?? "").trim();
-
   if (!name) {
     return { error: "Enter a name." };
   }
 
-  const supabase = createAdminClient();
-  const { error } = await supabase
-    .from("household_members")
-    .insert({ household_id: session.householdId, display_name: name });
-
-  if (error) {
+  try {
+    await db()`
+      insert into household_members (household_id, display_name)
+      values (${session.householdId}, ${name})
+    `;
+  } catch (error) {
+    console.error("addMember failed", error);
     return { error: "Something went wrong adding that member." };
   }
 
@@ -33,14 +34,11 @@ export async function addMemberAction(
 
 export async function removeMemberAction(memberId: string) {
   const session = await requireSession();
-  const supabase = createAdminClient();
-
-  await supabase
-    .from("household_members")
-    .delete()
-    .eq("id", memberId)
-    .eq("household_id", session.householdId);
-
+  if (!isUuid(memberId)) return;
+  await db()`
+    delete from household_members
+    where id = ${memberId} and household_id = ${session.householdId}
+  `;
   revalidatePath("/household/members");
   revalidatePath("/select-member");
 }

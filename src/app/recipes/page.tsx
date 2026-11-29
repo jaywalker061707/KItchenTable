@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireMember } from "@/lib/auth/require-session";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { db } from "@/lib/db";
 import { HouseholdHeader } from "@/components/household-header";
 import {
   addRecipeAction,
@@ -25,22 +25,22 @@ export default async function RecipesPage({
   searchParams: Promise<{ q?: string; tag?: string; favorites?: string }>;
 }) {
   const session = await requireMember();
-  const supabase = createAdminClient();
+  const sql = db();
   const { q, tag, favorites } = await searchParams;
   const search = (q ?? "").trim().toLowerCase();
   const favoritesOnly = favorites === "1";
 
-  const { data: recipeRows } = await supabase
-    .from("recipes")
-    .select(
-      "id, title, source_url, ingredients, instructions, tags, created_by_household_id, created_by_member_name",
-    )
-    .order("created_at", { ascending: false });
+  const recipeRows = await sql`
+    select id, title, source_url, ingredients, instructions, tags,
+      created_by_household_id, created_by_member_name
+    from recipes
+    order by created_at desc
+  `;
 
-  const { data: favoriteRows } = await supabase
-    .from("recipe_favorites")
-    .select("recipe_id")
-    .eq("household_id", session.householdId);
+  const favoriteRows = await sql`
+    select recipe_id from recipe_favorites
+    where household_id = ${session.householdId}
+  `;
 
   const favoritedIds = new Set(
     (favoriteRows ?? []).map((row) => row.recipe_id),

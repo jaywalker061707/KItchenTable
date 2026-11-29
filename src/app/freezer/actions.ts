@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { db } from "@/lib/db";
+import { isUuid } from "@/lib/ids";
 import { requireMember } from "@/lib/auth/require-session";
 
 export async function addFreezerItemAction(formData: FormData) {
@@ -10,20 +11,17 @@ export async function addFreezerItemAction(formData: FormData) {
   const label = String(formData.get("label") ?? "").trim();
   const location = String(formData.get("location") ?? "").trim();
   const quantityRaw = String(formData.get("quantity") ?? "1").trim();
-  const quantity = Number.parseFloat(quantityRaw);
+  const parsed = Number.parseFloat(quantityRaw);
+  const quantity = Number.isFinite(parsed) && parsed >= 0 ? parsed : 1;
 
   if (!name) return;
 
-  const supabase = createAdminClient();
-  await supabase.from("freezer_items").insert({
-    household_id: session.householdId,
-    name,
-    label: label || null,
-    location: location || null,
-    quantity: Number.isFinite(quantity) && quantity >= 0 ? quantity : 1,
-  });
-
+  await db()`
+    insert into freezer_items (household_id, name, label, location, quantity)
+    values (${session.householdId}, ${name}, ${label || null}, ${location || null}, ${quantity})
+  `;
   revalidatePath("/freezer");
+  revalidatePath("/");
 }
 
 export async function adjustFreezerQuantityAction(
@@ -31,37 +29,23 @@ export async function adjustFreezerQuantityAction(
   delta: number,
 ) {
   const session = await requireMember();
-  const supabase = createAdminClient();
-
-  const { data: item } = await supabase
-    .from("freezer_items")
-    .select("quantity")
-    .eq("id", itemId)
-    .eq("household_id", session.householdId)
-    .maybeSingle();
-
-  if (!item) return;
-
-  const nextQuantity = Math.max(0, Number(item.quantity) + delta);
-
-  await supabase
-    .from("freezer_items")
-    .update({ quantity: nextQuantity, updated_at: new Date().toISOString() })
-    .eq("id", itemId)
-    .eq("household_id", session.householdId);
-
+  if (!isUuid(itemId) || !Number.isFinite(delta)) return;
+  await db()`
+    update freezer_items
+    set quantity = greatest(0, quantity + ${delta}), updated_at = now()
+    where id = ${itemId} and household_id = ${session.householdId}
+  `;
   revalidatePath("/freezer");
+  revalidatePath("/");
 }
 
 export async function removeFreezerItemAction(itemId: string) {
   const session = await requireMember();
-  const supabase = createAdminClient();
-
-  await supabase
-    .from("freezer_items")
-    .delete()
-    .eq("id", itemId)
-    .eq("household_id", session.householdId);
-
+  if (!isUuid(itemId)) return;
+  await db()`
+    delete from freezer_items
+    where id = ${itemId} and household_id = ${session.householdId}
+  `;
   revalidatePath("/freezer");
+  revalidatePath("/");
 }

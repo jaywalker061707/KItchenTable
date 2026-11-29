@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { db } from "@/lib/db";
 import { getSession, type Session } from "./session";
 
 export async function requireSession(): Promise<Session> {
@@ -7,6 +7,17 @@ export async function requireSession(): Promise<Session> {
   if (!session) {
     redirect("/login");
   }
+
+  // A cookie can outlive its household (for example after a database
+  // move). Send them back to sign in rather than failing later.
+  const sql = db();
+  const [household] = await sql`
+    select id from households where id = ${session.householdId}
+  `;
+  if (!household) {
+    redirect("/login");
+  }
+
   return session;
 }
 
@@ -21,13 +32,11 @@ export async function requireMember(): Promise<
   // Re-verify the member still belongs to this household on every load —
   // if someone else removed them (moved out, etc.), bounce back to the
   // picker instead of trusting a stale cookie.
-  const supabase = createAdminClient();
-  const { data: member } = await supabase
-    .from("household_members")
-    .select("id")
-    .eq("id", session.memberId)
-    .eq("household_id", session.householdId)
-    .maybeSingle();
+  const sql = db();
+  const [member] = await sql`
+    select id from household_members
+    where id = ${session.memberId} and household_id = ${session.householdId}
+  `;
 
   if (!member) {
     redirect("/select-member");

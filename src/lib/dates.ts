@@ -36,3 +36,26 @@ export function formatDayLabel(date: Date): string {
     timeZone: "UTC",
   }).format(date);
 }
+
+/** True only for a real calendar date written as "YYYY-MM-DD". */
+export function isISODate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+  const date = parseISODate(value);
+  return !Number.isNaN(date.getTime()) && formatISODate(date) === value;
+}
+
+export function formatShortDay(date: Date): { weekday: string; day: string } {
+  return {
+    weekday: new Intl.DateTimeFormat("en-US", {
+      weekday: "short",
+      timeZone: "UTC",
+    }).format(date),
+    day: new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(date),
+  };
+}

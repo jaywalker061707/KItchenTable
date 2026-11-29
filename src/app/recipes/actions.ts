@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { db } from "@/lib/db";
+import { isUuid } from "@/lib/ids";
 import { requireMember } from "@/lib/auth/require-session";
 
 function linesToArray(raw: string): string[] {
@@ -26,55 +27,47 @@ export async function addRecipeAction(formData: FormData) {
 
   if (!title) return;
 
-  const supabase = createAdminClient();
-  await supabase.from("recipes").insert({
-    title,
-    source_url: sourceUrl || null,
-    ingredients,
-    instructions,
-    tags,
-    created_by_household_id: session.householdId,
-    created_by_member_name: session.memberName,
-  });
-
+  await db()`
+    insert into recipes (
+      title, source_url, ingredients, instructions, tags,
+      created_by_household_id, created_by_member_name
+    ) values (
+      ${title}, ${sourceUrl || null}, ${JSON.stringify(ingredients)}::jsonb,
+      ${JSON.stringify(instructions)}::jsonb, ${tags},
+      ${session.householdId}, ${session.memberName}
+    )
+  `;
   revalidatePath("/recipes");
 }
 
 export async function toggleFavoriteAction(recipeId: string) {
   const session = await requireMember();
-  const supabase = createAdminClient();
-
-  const { data: existing } = await supabase
-    .from("recipe_favorites")
-    .select("id")
-    .eq("recipe_id", recipeId)
-    .eq("household_id", session.householdId)
-    .maybeSingle();
-
-  if (existing) {
-    await supabase.from("recipe_favorites").delete().eq("id", existing.id);
-  } else {
-    await supabase.from("recipe_favorites").insert({
-      recipe_id: recipeId,
-      household_id: session.householdId,
-    });
+  if (!isUuid(recipeId)) return;
+  const sql = db();
+  const deleted = await sql`
+    delete from recipe_favorites
+    where recipe_id = ${recipeId} and household_id = ${session.householdId}
+    returning id
+  `;
+  if (deleted.length === 0) {
+    await sql`
+      insert into recipe_favorites (recipe_id, household_id)
+      values (${recipeId}, ${session.householdId})
+      on conflict do nothing
+    `;
   }
-
   revalidatePath("/recipes");
 }
 
 export async function deleteRecipeAction(recipeId: string) {
   const session = await requireMember();
-  const supabase = createAdminClient();
-
+  if (!isUuid(recipeId)) return;
   // Only the household that added a recipe can remove it — it's a shared
   // library, not a free-for-all, so one household can't delete another's
   // contribution.
-  await supabase
-    .from("recipes")
-    .delete()
-    .eq("id", recipeId)
-    .eq("created_by_household_id", session.householdId);
-
+  await db()`
+    delete from recipes
+    where id = ${recipeId} and created_by_household_id = ${session.householdId}
+  `;
   revalidatePath("/recipes");
 }

@@ -2,9 +2,8 @@
 
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { setSessionMember, setSessionCookie } from "@/lib/auth/session";
-import { escapeLikePattern } from "@/lib/text";
+import { db } from "@/lib/db";
+import { setSessionCookie } from "@/lib/auth/session";
 
 export type SignupState = { error?: string };
 
@@ -32,6 +31,10 @@ export async function signupAction(
   const timezone = resolveTimezone(
     String(formData.get("timezone") ?? "").trim(),
   );
+  const additionalNames = formData
+    .getAll("additionalMemberName")
+    .map((value) => String(value).trim())
+    .filter((name) => name.length > 0);
 
   if (!householdName || !memberName || !pin) {
     return { error: "Enter your name, a household name, and a PIN." };
@@ -43,63 +46,48 @@ export async function signupAction(
     return { error: "PINs don't match." };
   }
 
-  const supabase = createAdminClient();
-
-  const { data: existing } = await supabase
-    .from("households")
-    .select("id")
-    .ilike("name", escapeLikePattern(householdName))
-    .maybeSingle();
-
-  if (existing) {
-    return { error: "That household name is already taken." };
-  }
-
+  const sql = db();
   const pinHash = await bcrypt.hash(pin, 10);
 
-  const { data: household, error } = await supabase
-    .from("households")
-    .insert({ name: householdName, pin_hash: pinHash, timezone })
-    .select("id, name")
-    .single();
-
-  if (error) {
-    if (error.code === POSTGRES_UNIQUE_VIOLATION) {
+  let household: { id: string; name: string };
+  try {
+    [household] = (await sql`
+      insert into households (name, pin_hash, timezone)
+      values (${householdName}, ${pinHash}, ${timezone})
+      returning id, name
+    `) as { id: string; name: string }[];
+  } catch (error) {
+    if ((error as { code?: string }).code === POSTGRES_UNIQUE_VIOLATION) {
       return { error: "That household name is already taken." };
     }
     console.error("signup: household insert failed", error);
     return { error: "Something went wrong creating the household." };
   }
 
-  const { data: creator, error: memberError } = await supabase
-    .from("household_members")
-    .insert({ household_id: household.id, display_name: memberName })
-    .select("id, display_name")
-    .single();
-
-  if (memberError || !creator) {
-    console.error("signup: member insert failed", memberError);
-    return { error: "Something went wrong adding you as a member." };
-  }
-
-  const additionalNames = formData
-    .getAll("additionalMemberName")
-    .map((value) => String(value).trim())
-    .filter((name) => name.length > 0);
-
-  if (additionalNames.length > 0) {
-    await supabase.from("household_members").insert(
-      additionalNames.map((name) => ({
-        household_id: household.id,
-        display_name: name,
-      })),
-    );
+  let creatorId: string;
+  try {
+    const [creator] = await sql`
+      insert into household_members (household_id, display_name)
+      values (${household.id}, ${memberName})
+      returning id
+    `;
+    creatorId = creator.id;
+    for (const name of additionalNames) {
+      await sql`
+        insert into household_members (household_id, display_name)
+        values (${household.id}, ${name})
+      `;
+    }
+  } catch (error) {
+    console.error("signup: member insert failed", error);
+    return { error: "Something went wrong adding household members." };
   }
 
   await setSessionCookie({
     householdId: household.id,
     householdName: household.name,
+    memberId: creatorId,
+    memberName,
   });
-  await setSessionMember({ id: creator.id, name: creator.display_name });
   redirect("/");
 }
