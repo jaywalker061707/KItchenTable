@@ -1,17 +1,15 @@
 import Link from "next/link";
 import { requireSession } from "@/lib/auth/require-session";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { db } from "@/lib/db";
 import { selectMemberAction } from "./actions";
 
 export default async function SelectMemberPage() {
   const session = await requireSession();
-  const supabase = createAdminClient();
-
-  const { data: members } = await supabase
-    .from("household_members")
-    .select("id, display_name")
-    .eq("household_id", session.householdId)
-    .order("created_at", { ascending: true });
+  const members = await db()`
+    select id, display_name from household_members
+    where household_id = ${session.householdId}
+    order by created_at asc
+  `;
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center bg-ghost px-6 py-16 dark:bg-void">

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireMember } from "@/lib/auth/require-session";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { db } from "@/lib/db";
 import { HouseholdHeader } from "@/components/household-header";
 import {
   addGroceryItemAction,
@@ -18,14 +18,11 @@ type GroceryItem = {
 
 export default async function GroceriesPage() {
   const session = await requireMember();
-  const supabase = createAdminClient();
-
-  const { data: items } = await supabase
-    .from("grocery_items")
-    .select("id, store, name, quantity, status")
-    .eq("household_id", session.householdId)
-    .order("store", { ascending: true })
-    .order("created_at", { ascending: true });
+  const items = await db()`
+    select id, store, name, quantity, status from grocery_items
+    where household_id = ${session.householdId}
+    order by store asc, created_at asc
+  `;
 
   const byStore = new Map<string, GroceryItem[]>();
   for (const item of (items ?? []) as GroceryItem[]) {

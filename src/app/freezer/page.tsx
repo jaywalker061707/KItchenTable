@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireMember } from "@/lib/auth/require-session";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { db } from "@/lib/db";
 import { HouseholdHeader } from "@/components/household-header";
 import {
   addFreezerItemAction,
@@ -14,21 +14,17 @@ export default async function FreezerPage({
   searchParams: Promise<{ q?: string }>;
 }) {
   const session = await requireMember();
-  const supabase = createAdminClient();
   const { q } = await searchParams;
   const search = (q ?? "").trim();
 
-  let query = supabase
-    .from("freezer_items")
-    .select("id, name, label, quantity, location")
-    .eq("household_id", session.householdId)
-    .order("name", { ascending: true });
-
-  if (search) {
-    query = query.ilike("name", `%${search}%`);
-  }
-
-  const { data: items } = await query;
+  // strpos is a plain substring match, so % or _ typed in the search box
+  // are treated as ordinary characters.
+  const items = await db()`
+    select id, name, label, quantity, location from freezer_items
+    where household_id = ${session.householdId}
+      and (${search} = '' or strpos(lower(name), lower(${search})) > 0)
+    order by name asc
+  `;
 
   return (
     <div className="flex flex-1 flex-col items-center bg-ghost px-6 py-16 dark:bg-void">
@@ -143,7 +139,7 @@ export default async function FreezerPage({
                   </button>
                 </form>
                 <span className="w-6 text-center text-sm text-ink dark:text-ghost">
-                  {item.quantity}
+                  {Number(item.quantity)}
                 </span>
                 <form action={adjustFreezerQuantityAction.bind(null, item.id, 1)}>
                   <button

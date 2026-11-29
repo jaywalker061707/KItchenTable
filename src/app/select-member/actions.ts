@@ -1,20 +1,19 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { db } from "@/lib/db";
+import { isUuid } from "@/lib/ids";
 import { requireSession } from "@/lib/auth/require-session";
 import { setSessionMember } from "@/lib/auth/session";
 
 export async function selectMemberAction(memberId: string) {
   const session = await requireSession();
-  const supabase = createAdminClient();
-
-  const { data: member } = await supabase
-    .from("household_members")
-    .select("id, display_name")
-    .eq("id", memberId)
-    .eq("household_id", session.householdId)
-    .maybeSingle();
+  if (!isUuid(memberId)) redirect("/select-member");
+  const sql = db();
+  const [member] = await sql`
+    select id, display_name from household_members
+    where id = ${memberId} and household_id = ${session.householdId}
+  `;
 
   if (!member) {
     redirect("/select-member");

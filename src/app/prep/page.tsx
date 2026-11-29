@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireMember } from "@/lib/auth/require-session";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { db } from "@/lib/db";
 import { HouseholdHeader } from "@/components/household-header";
 import {
   createBatchAction,
@@ -20,15 +20,11 @@ type Batch = {
 
 export default async function PrepPage() {
   const session = await requireMember();
-  const supabase = createAdminClient();
-
-  const { data } = await supabase
-    .from("prep_batches")
-    .select("id, name, steps, packs_produced, completed_at")
-    .eq("household_id", session.householdId)
-    .order("created_at", { ascending: false });
-
-  const batches = (data ?? []) as Batch[];
+  const batches = (await db()`
+    select id, name, steps, packs_produced, completed_at from prep_batches
+    where household_id = ${session.householdId}
+    order by created_at desc
+  `) as Batch[];
   const activeBatches = batches.filter((b) => !b.completed_at);
   const completedBatches = batches.filter((b) => b.completed_at);
 
