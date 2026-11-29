@@ -20,5 +20,10 @@ export async function selectMemberAction(memberId: string) {
   }
 
   await setSessionMember({ id: member.id, name: member.display_name });
-  redirect("/");
+
+  // Ask for a PIN-reset email at every sign-in until one is saved.
+  const [household] = await sql`
+    select email from households where id = ${session.householdId}
+  `;
+  redirect(household?.email ? "/" : "/add-email");
 }

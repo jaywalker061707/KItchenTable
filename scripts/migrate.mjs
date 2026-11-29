@@ -38,6 +38,19 @@ const statements = [
   `alter table households add column if not exists failed_pin_attempts integer not null default 0`,
   `alter table households add column if not exists locked_until timestamptz`,
   `create unique index if not exists households_name_unique_idx on households (lower(name))`,
+  // Where forgot-PIN reset links are emailed (null = not set up).
+  `alter table households add column if not exists email text`,
+
+  // One row per emailed reset link. Only a SHA-256 hash of the link's
+  // token is stored, so the database alone can't be used to reset a PIN.
+  `create table if not exists pin_reset_tokens (
+    id uuid primary key default gen_random_uuid(),
+    household_id uuid not null references households (id) on delete cascade,
+    token_hash text not null unique,
+    expires_at timestamptz not null,
+    used_at timestamptz,
+    created_at timestamptz not null default now()
+  )`,
 
   `create table if not exists household_members (
     id uuid primary key default gen_random_uuid(),

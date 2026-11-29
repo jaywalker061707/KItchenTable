@@ -17,6 +17,7 @@ import {
   type PlanEntry,
 } from "@/lib/week";
 import { swapDaysAction, togglePulledAction } from "./day/actions";
+import { db } from "@/lib/db";
 
 const modules = [
   {
@@ -76,6 +77,10 @@ export default async function Home({
       !!r.entry?.freezer_item_id && !!r.entry.freezer_item_name,
   );
 
+  const [household] = await db()`
+    select email from households where id = ${session.householdId}
+  `;
+
   const prevStart = formatISODate(addDays(anchor, -7));
   const nextStart = formatISODate(addDays(anchor, 7));
   const isCurrentWeek =
@@ -89,6 +94,15 @@ export default async function Home({
           householdName={session.householdName}
           memberName={session.memberName}
         />
+
+        {!household?.email && (
+          <Link
+            href="/household/members#pin"
+            className="rounded-xl border border-hairline px-4 py-3 text-sm text-ink hover:border-signal dark:border-hairline-dark dark:text-ghost"
+          >
+            Add an email so a forgotten PIN can be reset &rarr;
+          </Link>
+        )}
 
         {reminders.length > 0 && (
           <section className="flex flex-col gap-2 rounded-xl border border-signal bg-linen p-4 dark:bg-plum">
