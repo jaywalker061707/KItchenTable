@@ -1,7 +1,9 @@
 "use server";
 
 import bcrypt from "bcryptjs";
+import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
+import { looksLikeEmail } from "@/lib/email";
 import { requireSession } from "@/lib/auth/require-session";
 import {
   MIN_PIN_LENGTH,
@@ -45,4 +47,25 @@ export async function changePinAction(
   await sql`update households set pin_hash = ${pinHash} where id = ${household.id}`;
   await clearFailedAttempts(household.id);
   return { done: true };
+}
+
+export type EmailState = { error?: string; saved?: boolean };
+
+/** Set (or clear, if blank) the email that forgot-PIN links are sent to. */
+export async function setHouseholdEmailAction(
+  _prev: EmailState,
+  formData: FormData,
+): Promise<EmailState> {
+  const session = await requireSession();
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  if (email && !looksLikeEmail(email)) {
+    return { error: "That doesn't look like an email address." };
+  }
+  await db()`
+    update households set email = ${email || null}
+    where id = ${session.householdId}
+  `;
+  revalidatePath("/household/members");
+  revalidatePath("/");
+  return { saved: true };
 }
